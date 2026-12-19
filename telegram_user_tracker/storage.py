@@ -1,4 +1,5 @@
 """Use Telegram messages as persistent storage"""
+
 import logging
 from base64 import b85encode, b85decode
 import re
@@ -58,7 +59,7 @@ class MessageStorage:
         if entries:
             self.message = entries[0]
         else:
-            self.init()
+            await self.init()
 
     async def init(self):
         logger.debug(f"Creating a new message for {self!r}")

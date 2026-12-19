@@ -1,12 +1,11 @@
-from typing import Union, Sequence, BinaryIO
+from typing import Union
 from math import ceil
 from io import BytesIO
-import struct
 from datetime import datetime
 
-from telethon.tl.tlobject import TLObject
-from telethon.extensions import BinaryReader
 from telethon.tl.types import User, Channel, Chat, Message, PeerUser
+
+from .models import TrackedUser
 
 
 def read_file(file_path: str, strip=True, raise_on_error=False) -> Union[str, None]:
@@ -27,22 +26,6 @@ def b85size(data: bytes) -> int:
     return ceil(len(data) / 4) * 5
 
 
-EMTPY_VECTOR: bytes = struct.pack("<II", 0x1CB5C415, 0)
-
-
-def serialize_vector(vector: Sequence[TLObject]) -> bytes:
-    # Ref: telethon.extensions.BinaryReader.tgread_vector
-    # TODO: how to use `struct.pack_into` to take a writable buffer as the output?
-    s = struct.pack("<II", 0x1CB5C415, len(vector)) + b"".join(
-        tlobject._bytes() for tlobject in vector
-    )
-    return s
-
-
-def deserialize_vector(vector: bytes) -> Sequence[TLObject]:
-    return BinaryReader(vector).tgread_vector()
-
-
 def _render_mention_html(id, text):
     return f'<a href="tg://user?id={id}">{text}</a>'
 
@@ -51,7 +34,9 @@ def _render_mention_markdown(id, text):
     return f"[{text}](tg://user?id={id})"
 
 
-def render_user(user: User, html_instead_of_markdown: bool = False) -> str:
+def render_user(
+    user: Union[User, TrackedUser], html_instead_of_markdown: bool = False
+) -> str:
     if html_instead_of_markdown:
         render_mention = _render_mention_html
     else:

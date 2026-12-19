@@ -8,7 +8,6 @@ from .client import client
 from .storage import MessageStorage
 from .utils import get_sender_id
 
-
 logger = logging.getLogger(__name__)
 
 me = None

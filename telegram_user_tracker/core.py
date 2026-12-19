@@ -12,11 +12,14 @@ from telethon.tl.types import User, MessageMediaDocument
 from .client import client
 from . import contacts
 from .storage import MessageStorage
+from .models import (
+    DEFAULT_BLOCKED_USERS,
+    TrackedUser,
+    deserialize_tracked_users,
+    serialize_tracked_users,
+)
 from .utils import (
     DummyFile,
-    serialize_vector,
-    deserialize_vector,
-    EMTPY_VECTOR,
     render_user,
     render_chat,
     render_datetime,
@@ -26,7 +29,9 @@ from .config import CHECK_INTERVAL, REPORT_CHANNEL, ROOT_ADMIN
 from .auth import get_admins, add_admin, remove_admin, clear_admins, for_admins_only
 
 logger = logging.getLogger(__name__)
-blockedUsersStorage = MessageStorage("me", "blocked_users", default=EMTPY_VECTOR)
+blockedUsersStorage = MessageStorage(
+    "me", "blocked_users", default=DEFAULT_BLOCKED_USERS
+)
 # runtimeConfigStorage = MessageStorage("me", "runtime_config")
 
 
@@ -88,7 +93,7 @@ async def handler_list_tracked(event):
     requester = await client.get_entity(get_sender_id(event.message))
     d = await blockedUsersStorage.load()
     assert d
-    blocked = deserialize_vector(d)
+    blocked = deserialize_tracked_users(d)
     msg = f"Current tracking list, as requested by {render_user(requester)} at {render_datetime()}:\n"
     msg += "\n".join(f"#u_{user.id} {render_user(user)}" for user in blocked)
     await report(msg)
@@ -233,10 +238,8 @@ async def check_and_report(users_ignored: Sequence[int] = tuple()):
     global tracked_user_ids
     async with check_lock:
         d = await blockedUsersStorage.load()
-        # `deserialize_vector` may keepping waiting for reading stream if b is invalid, so there should
-        # have been a default value i.e. `EMPTY_VECTOR` there.
         assert d
-        previous_blocked = {user.id: user for user in deserialize_vector(d)}
+        previous_blocked = {user.id: user for user in deserialize_tracked_users(d)}
         now_blocked = []
         async for user in contacts.iter_blocked():
             if user.id in previous_blocked:
@@ -268,7 +271,7 @@ async def check_and_report(users_ignored: Sequence[int] = tuple()):
                 logger.debug(f"{user.id} is newly found")
                 # TODO: avoid race condition
             now_blocked.append(user)
-        if (serialized := serialize_vector(now_blocked)) != d:
+        if (serialized := serialize_tracked_users(now_blocked)) != d:
             await blockedUsersStorage.store(serialized)
         tracked_user_ids = {user.id for user in now_blocked}
 
@@ -313,17 +316,7 @@ async def handler_export_tracked(event):
     requester = await client.get_entity(get_sender_id(event.message))
     d = await blockedUsersStorage.load()
     assert d
-    blocked = [user.to_dict() for user in deserialize_vector(d)]
-    for user in blocked:
-        # some fields cannot be accepted by BlockedUser constructor when deserializing
-        del user["_"]  # type marker, i.e. `User`
-        # TODO: the ser/de logic for BlockedUser is too complex. How about just using a plain json
-        #       with a few specific fields instead?
-        for k, v in user.items():
-            if "restricted" in user:
-                user["restricted"] = None
-            if not isinstance(v, (str, int, bool, type(None), type(Ellipsis))):
-                user[k] = None
+    blocked = [user.to_dict() for user in deserialize_tracked_users(d)]
     await event.reply(
         "",
         file=DummyFile(
@@ -332,7 +325,6 @@ async def handler_export_tracked(event):
                 blocked,
                 indent=2,
                 ensure_ascii=False,
-                default=lambda _: None,  # filter out non-JSON-serializable types, such as bytes
             ).encode("utf-8"),
         ),
     )
@@ -348,10 +340,11 @@ async def handler_import_tracked(event):
             message = reply_to
         if message.media and isinstance(message.media, MessageMediaDocument):
             d = await client.download_media(message, bytes)
-            imported = [
-                contacts.BlockedUser(**user) for user in json.loads(d.decode("utf-8"))
-            ]
-            serialized = serialize_vector(imported)
+            raw = json.loads(d.decode("utf-8"))
+            if isinstance(raw, dict):
+                raw = raw.get("users", [])
+            imported = [TrackedUser.from_dict(user) for user in raw]
+            serialized = serialize_tracked_users(imported)
             await blockedUsersStorage.init()
             await blockedUsersStorage.store(serialized)
             await event.reply(f"Overwritten with {len(imported)} entries.")

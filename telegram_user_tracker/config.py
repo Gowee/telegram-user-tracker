@@ -15,7 +15,7 @@ SESSION_NAME = os.environ.get("SESSION_NAME", "anon")
 LOG_LEVEL = os.environ.get(
     "LOG_LEVEL", "info"
 ).upper()  # TODO: or simplied as `LOGLEVEL`?
-CHECK_INTERVAL = os.environ.get("CHECK_INTERVAL", 15 * 60)  # in seconds
+CHECK_INTERVAL = int(os.environ.get("CHECK_INTERVAL", 15 * 60))  # in seconds
 REPORT_CHANNEL = read_file("./.report_channel") or os.environ.get(
     "REPORT_CHANNEL", "me"
 )

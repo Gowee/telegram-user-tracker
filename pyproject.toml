@@ -1,21 +1,19 @@
 [tool.poetry]
 name = "telegram-user-tracker"
-version = "0.2.0"
+version = "0.3.0"
 description = ""
 authors = ["Hung-I Wang <whygowe@gmail.com>"]
 
 [tool.poetry.dependencies]
-python = "^3.9"
-telethon = "^1.24"
-cryptg = "^0.2"
-python-dateutil = "^2.8"
+python = "^3.12"
+telethon = "^1.45"
+cryptg = "^0.6"
+python-dateutil = "^2.9"
 
-[tool.poetry.dev-dependencies]
-pytest = "^6.2.5"
-black = "^21.12b0"
-pylint = "^2.12"
-rope = "^0.22"
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+black = "^25.1"
 
 [build-system]
-requires = ["poetry>=1.1"]
-build-backend = "poetry.masonry.api"
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"
