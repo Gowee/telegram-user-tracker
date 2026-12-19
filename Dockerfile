@@ -1,14 +1,22 @@
 FROM python:3.12-slim
 
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
 RUN groupadd -r tut && useradd -r -g tut tut
-RUN pip install --no-cache-dir poetry
 WORKDIR /app
 VOLUME ["/app/session"]
-COPY pyproject.toml poetry.lock ./
-RUN poetry config virtualenvs.create false && \
-    poetry install --only main --no-interaction --no-ansi --no-root
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    PATH="/app/.venv/bin:$PATH"
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+
 COPY . .
-RUN chown -R tut:tut /app
+RUN uv sync --frozen --no-dev --no-editable && \
+    chown -R tut:tut /app
+
 USER tut
 RUN chmod +x entrypoint.sh
 ENTRYPOINT ["/app/entrypoint.sh"]

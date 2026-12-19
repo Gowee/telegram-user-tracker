@@ -1,19 +1,25 @@
-[tool.poetry]
+[project]
 name = "telegram-user-tracker"
 version = "0.3.0"
-description = ""
-authors = ["Hung-I Wang <whygowe@gmail.com>"]
+description = "Track Telegram user accounts persistently across deletion and recreation"
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Hung-I Wang", email = "whygowe@gmail.com" }]
+dependencies = [
+    "telethon>=1.45",
+    "cryptg>=0.6",
+    "python-dateutil>=2.9",
+]
 
-[tool.poetry.dependencies]
-python = "^3.12"
-telethon = "^1.45"
-cryptg = "^0.6"
-python-dateutil = "^2.9"
+[project.scripts]
+telegram-user-tracker = "telegram_user_tracker.__main__:cli"
 
-[tool.poetry.group.dev.dependencies]
-pytest = "^8.3"
-black = "^25.1"
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "black>=25.1",
+]
 
 [build-system]
-requires = ["poetry-core>=1.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
